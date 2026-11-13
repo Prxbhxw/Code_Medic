@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | CodeMedic AI</title>
+  <link rel="stylesheet" href="/static/login.css?v=1">
+  <script defer src="/static/login.js?v=1"></script>
+</head>
+<body>
+  <header class="login-brand"><span class="brand-icon" aria-hidden="true">&lt;/&gt;</span><strong>CodeMedic AI</strong></header>
+  <main class="login-layout">
+    <section class="login-intro">
+      <span class="intro-label">YOUR CODING WORKSPACE</span>
+      <h1>Less debugging.<br><span>More building.</span></h1>
+      <p>Pick up where you left off. Keep your conversations, code checks, and quality reports together in your own workspace.</p>
+      <div class="intro-feature"><span aria-hidden="true">⌘</span><div><strong>A second pair of eyes for your code</strong><p>Find the cause, understand the fix, and keep moving.</p></div></div>
+      <img src="/static/dashboard-art.svg" alt="" class="login-art">
+    </section>
+    <section class="auth-card" aria-labelledby="authTitle">
+      <div class="auth-tabs" role="group" aria-label="Account access"><button type="button" id="loginTab" class="active" aria-pressed="true">Log in</button><button type="button" id="registerTab" aria-pressed="false">Create account</button></div>
+      <h2 id="authTitle">Welcome back</h2>
+      <p id="authDescription" class="auth-description">Log in to continue to your workspace.</p>
+      <form id="authForm">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" placeholder="Your username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" spellcheck="false" autocapitalize="none">
+        <p id="usernameHint" class="field-hint" hidden>3–32 letters, numbers, or underscores.</p>
+        <label for="password">Password</label>
+        <div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required maxlength="128"><button type="button" id="showPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
+        <div id="confirmGroup" hidden><label for="confirmPassword">Confirm password</label><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Enter your password again" maxlength="128"></div>
+        <p id="passwordHint" class="field-hint" hidden>Use at least 8 characters.</p>
+        <div id="authError" class="auth-error" role="alert" hidden></div>
+        <button type="submit" id="authSubmit" class="auth-submit">Log in <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="auth-footer" id="authFooter">New here? <button type="button" id="switchMode">Create an account</button></p>
+      <div class="local-note"><span aria-hidden="true">◈</span> Your account is saved on this CodeMedic server.</div>
+    </section>
+  </main>
+</body>
+</html>

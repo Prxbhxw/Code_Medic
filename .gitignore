@@ -1,0 +1,16 @@
+.env
+.venv/
+.venv-win/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+*.sqlite3
+.DS_Store
+.streamlit/secrets.toml
+.env.*
+!.env.example
+*.db-*
+*.sqlite3-*
+*.log
+.qa/
