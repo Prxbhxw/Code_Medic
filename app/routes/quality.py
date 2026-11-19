@@ -143,7 +143,7 @@ async def analyze_code(payload: AnalyzeRequest, request: Request):
     ai_recs = await generate_ai_recommendations(result, code)
     result["ai_recommendations"] = ai_recs
 
-    # Save report to MySQL / SQLite
+    # Save the account-owned report in the shared database
     try:
         report_id = save_report(
             source_code=code,

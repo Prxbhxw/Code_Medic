@@ -2,7 +2,6 @@
 import ast
 import os
 import re
-import sqlite3
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -16,16 +15,16 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from urllib.parse import urlsplit
 from app.auth import router as auth_router, init_auth_db, current_user, check_chat_owner
+from app.database import DATABASE_PATH, connect as database_connection
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError, RateLimitError, APIStatusError
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / '.env')
-DB = ROOT / 'codemedic.db'
+DB = DATABASE_PATH
 KNOWLEDGE_PATH = ROOT / 'knowledge' / 'debugging_guide.md'
 KNOWLEDGE = KNOWLEDGE_PATH.read_text(encoding='utf-8')
 LOCK = Lock()
-SESSIONS: dict[str, list[dict[str, str]]] = {}
 MAX_TURNS = 10
 
 SYSTEM = """You are CodeMedic AI, an elite, patient, and precise software debugging and code repair assistant.
@@ -74,9 +73,7 @@ CODE_TERMS = re.compile(r'\b(code|bug|debug|python|java|javascript|typescript|sq
 
 
 def connection():
-    con = sqlite3.connect(DB, timeout=10)
-    con.row_factory = sqlite3.Row
-    return con
+    return database_connection(DB)
 
 
 def init_db():
@@ -109,11 +106,8 @@ def history_for(session_id):
 async def lifespan(app: FastAPI):
     init_db()
     init_auth_db()
-    try:
-        from app.services.code_quality import init_quality_db
-        init_quality_db()
-    except Exception as exc:
-        print(f"Quality DB initialization warning: {exc}")
+    from app.services.code_quality import init_quality_db
+    init_quality_db()
     yield
 
 
@@ -126,7 +120,7 @@ async def account_access(request: Request, call_next):
     path = request.url.path
     if request.method not in ('GET', 'HEAD', 'OPTIONS') and path.startswith('/api/'):
         origin = request.headers.get('origin')
-        if origin and urlsplit(origin).netloc != request.headers.get('host'):
+        if origin and (urlsplit(origin).netloc != request.headers.get('host') or urlsplit(origin).scheme != request.url.scheme):
             return JSONResponse({'detail': 'Cross-site requests are not allowed.'}, status_code=403)
         if request.method in ('POST', 'PUT', 'PATCH') and request.headers.get('content-type', '').split(';')[0].strip() != 'application/json':
             return JSONResponse({'detail': 'Send application/json.'}, status_code=415)
@@ -145,6 +139,8 @@ async def account_access(request: Request, call_next):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'same-origin'
     response.headers['X-Frame-Options'] = 'DENY'
+    if request.url.scheme == 'https':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000'
     return response
 
 # Mount Code Quality Analyzer router

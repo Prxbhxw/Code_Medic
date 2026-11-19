@@ -13,4 +13,4 @@ def isolated_workspace(tmp_path, monkeypatch):
     monkeypatch.setenv('TESTING', 'true')
     monkeypatch.delenv('GROQ_API_KEY', raising=False)
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
-    monkeypatch.delenv('MYSQL_HOST', raising=False)
+    monkeypatch.delenv('RENDER', raising=False)

@@ -8,13 +8,9 @@ and AI recommendations.
 import ast
 import io
 import json
-import os
 import re
-import sqlite3
-import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pycodestyle
@@ -24,168 +20,51 @@ from radon.complexity import cc_rank, cc_visit
 from radon.metrics import mi_visit
 from radon.raw import analyze as radon_raw_analyze
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-DB_PATH = ROOT / "codemedic.db"
+from app.database import DATABASE_PATH, connect as database_connection
 
-# ── Database Layer (MySQL with automatic SQLite Fallback) ───────
-
-def get_db_connection():
-    """
-    Attempts to connect to MySQL if configured in environment variables.
-    Falls back gracefully to SQLite without throwing unhandled exceptions.
-    """
-    mysql_host = os.getenv("MYSQL_HOST")
-    mysql_user = os.getenv("MYSQL_USER")
-    mysql_password = os.getenv("MYSQL_PASSWORD")
-    mysql_db = os.getenv("MYSQL_DATABASE")
-    mysql_port = int(os.getenv("MYSQL_PORT", "3306"))
-
-    if mysql_host and mysql_user and mysql_db:
-        try:
-            import pymysql
-            conn = pymysql.connect(
-                host=mysql_host,
-                user=mysql_user,
-                password=mysql_password or "",
-                database=mysql_db,
-                port=mysql_port,
-                cursorclass=pymysql.cursors.DictCursor,
-                connect_timeout=3
-            )
-            return conn, "mysql"
-        except Exception:
-            pass  # Fall back to SQLite
-
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
-    return conn, "sqlite"
+DB_PATH = DATABASE_PATH
 
 
 def init_quality_db():
-    """Initializes the code_quality_reports table in the active database."""
-    conn, engine = get_db_connection()
-    try:
-        if engine == "mysql":
-            with conn.cursor() as cur:
-                cur.execute("""
-                    CREATE TABLE IF NOT EXISTS code_quality_reports (
-                        id INT AUTO_INCREMENT PRIMARY KEY,
-                        user_id VARCHAR(80) NULL,
-                        source_code LONGTEXT NOT NULL,
-                        language VARCHAR(30) NOT NULL,
-                        quality_score INT NOT NULL,
-                        maintainability_index FLOAT NOT NULL,
-                        total_issues INT NOT NULL,
-                        analysis_json LONGTEXT NOT NULL,
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-                """)
-            conn.commit()
-        else:
-            with conn:
-                conn.execute("""
-                    CREATE TABLE IF NOT EXISTS code_quality_reports (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        user_id TEXT,
-                        source_code TEXT NOT NULL,
-                        language TEXT NOT NULL,
-                        quality_score INTEGER NOT NULL,
-                        maintainability_index REAL NOT NULL,
-                        total_issues INTEGER NOT NULL,
-                        analysis_json TEXT NOT NULL,
-                        created_at TEXT NOT NULL
-                    )
-                """)
-                conn.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_quality_created
-                    ON code_quality_reports(created_at)
-                """)
-    finally:
-        conn.close()
+    """Reports share the same persistent database as accounts and conversations."""
+    with database_connection(DB_PATH) as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS code_quality_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT,
+            source_code TEXT NOT NULL, language TEXT NOT NULL,
+            quality_score INTEGER NOT NULL, maintainability_index REAL NOT NULL,
+            total_issues INTEGER NOT NULL, analysis_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""")
+        con.execute('CREATE INDEX IF NOT EXISTS idx_quality_owner ON code_quality_reports(user_id,id)')
 
 
 def save_report(source_code: str, language: str, quality_score: int,
                 maintainability_index: float, total_issues: int,
                 analysis_data: dict, user_id: Optional[str] = None) -> int:
-    """Saves a quality analysis report to the database."""
-    init_quality_db()
-    conn, engine = get_db_connection()
-    now_iso = datetime.now(timezone.utc).isoformat()
-    analysis_str = json.dumps(analysis_data)
-
-    try:
-        if engine == "mysql":
-            with conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO code_quality_reports
-                    (user_id, source_code, language, quality_score, maintainability_index, total_issues, analysis_json, created_at)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """, (user_id, source_code, language, quality_score, maintainability_index, total_issues, analysis_str, now_iso))
-                report_id = cur.lastrowid
-            conn.commit()
-            return report_id
-        else:
-            with conn:
-                cursor = conn.execute("""
-                    INSERT INTO code_quality_reports
-                    (user_id, source_code, language, quality_score, maintainability_index, total_issues, analysis_json, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (user_id, source_code, language, quality_score, maintainability_index, total_issues, analysis_str, now_iso))
-                return cursor.lastrowid
-    finally:
-        conn.close()
+    with database_connection(DB_PATH) as con:
+        cursor = con.execute("""INSERT INTO code_quality_reports
+            (user_id,source_code,language,quality_score,maintainability_index,total_issues,analysis_json,created_at)
+            VALUES (?,?,?,?,?,?,?,?)""", (user_id,source_code,language,quality_score,
+            maintainability_index,total_issues,json.dumps(analysis_data),datetime.now(timezone.utc).isoformat()))
+        return cursor.lastrowid
 
 
 def get_previous_reports(limit: int = 20, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Fetches previously saved code quality reports."""
-    init_quality_db()
-    conn, engine = get_db_connection()
-    try:
-        if engine == "mysql":
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT id, user_id, language, quality_score, maintainability_index,
-                           total_issues, created_at, SUBSTRING(source_code, 1, 100) as snippet
-                    FROM code_quality_reports WHERE user_id = %s
-                    ORDER BY id DESC LIMIT %s
-                """, (user_id, limit))
-                return cur.fetchall()
-        else:
-            with conn:
-                rows = conn.execute("""
-                    SELECT id, user_id, language, quality_score, maintainability_index,
-                           total_issues, created_at, SUBSTR(source_code, 1, 100) as snippet
-                    FROM code_quality_reports WHERE user_id = ?
-                    ORDER BY id DESC LIMIT ?
-                """, (user_id, limit)).fetchall()
-                return [dict(r) for r in rows]
-    finally:
-        conn.close()
+    with database_connection(DB_PATH) as con:
+        rows = con.execute("""SELECT id,user_id,language,quality_score,maintainability_index,
+            total_issues,created_at,SUBSTR(source_code,1,100) as snippet
+            FROM code_quality_reports WHERE user_id=? ORDER BY id DESC LIMIT ?""", (user_id,limit)).fetchall()
+        return [dict(row) for row in rows]
 
 
 def get_report_by_id(report_id: int) -> Optional[Dict[str, Any]]:
-    """Retrieves a complete analysis report by ID."""
-    init_quality_db()
-    conn, engine = get_db_connection()
-    try:
-        if engine == "mysql":
-            with conn.cursor() as cur:
-                cur.execute("SELECT * FROM code_quality_reports WHERE id = %s", (report_id,))
-                row = cur.fetchone()
-                if row and isinstance(row.get("analysis_json"), str):
-                    row["analysis_data"] = json.loads(row["analysis_json"])
-                return row
-        else:
-            with conn:
-                row = conn.execute("SELECT * FROM code_quality_reports WHERE id = ?", (report_id,)).fetchone()
-                if row:
-                    data = dict(row)
-                    if isinstance(data.get("analysis_json"), str):
-                        data["analysis_data"] = json.loads(data["analysis_json"])
-                    return data
-                return None
-    finally:
-        conn.close()
+    with database_connection(DB_PATH) as con:
+        row = con.execute('SELECT * FROM code_quality_reports WHERE id=?', (report_id,)).fetchone()
+        if row:
+            data = dict(row)
+            data['analysis_data'] = json.loads(data['analysis_json'])
+            return data
+    return None
 
 
 # ── AST Static Inspection Engine ───────────────────────────────

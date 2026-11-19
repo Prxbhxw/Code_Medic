@@ -1,5 +1,5 @@
 # CodeMedic AI — Curated Software Debugging Knowledge Base
-Version: 1.0 | Prepared for the AI course demonstration | Scope: software debugging and code repair.
+Scope: software debugging and code repair.
 This document contains original educational summaries and examples. No external web text is reproduced.
 
 ## 1. Debugging workflow and support policy
@@ -47,6 +47,6 @@ This knowledge base is educational, not an exhaustive specification of every pro
 **Q: Which languages are covered?** A: Python, Java, JavaScript, SQL, plus general HTML/CSS, web APIs, React, Git and build troubleshooting.
 **Q: Can it guarantee a fix?** A: No. It suggests plausible repairs; users must run tests in their own environment.
 **Q: Can it fix a production database directly?** A: No. It has no database access; production changes need human review and backups.
-**Q: Does it store chats?** A: The demo stores user and assistant messages in a local SQLite database, including timestamps, response times and optional feedback. Avoid pasting secrets.
+**Q: Does it store chats?** A: The app stores account-owned user and assistant messages in its SQLite database, including timestamps, response times and optional feedback. On Render, the database lives on the persistent disk. Avoid pasting secrets.
 **Q: What happens when the AI API is unavailable?** A: The interface displays an explicit error for missing credentials, rate limits, timeouts or service failures.
-**Q: Does it use RAG?** A: No. This version loads its curated knowledge file into the system prompt. This satisfies the mandatory custom knowledge requirement; embedding-based retrieval is an optional future enhancement.
+**Q: Does it use RAG?** A: No. This version loads its curated knowledge file into the system prompt. It does not use embedding-based retrieval.

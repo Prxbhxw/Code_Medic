@@ -4,7 +4,7 @@ const dashboardIcons = {"user": "<svg class=\"icon\" viewBox=\"0 0 24 24\" fill=
    Features:
    - Code Quality Analyzer (Static AST, Radon, Flake8, Complexity, Scoring)
    - AI-Powered Recommendations & "Improve My Code" Side-by-Side Diff
-   - Session & Report History Sync with Database (MySQL / SQLite)
+   - Private conversation and quality report history
    - Debugger Chat with Groq LPU & Markdown Syntax Highlighting
    - Standalone Python Syntax Checker
 ───────────────────────────────────────────────────────── */

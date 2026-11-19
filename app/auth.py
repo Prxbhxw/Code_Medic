@@ -5,29 +5,23 @@ import re
 import secrets
 import sqlite3
 import time
+import os
 from pathlib import Path
-from contextlib import contextmanager
+from app.database import DATABASE_PATH, connect as database_connection
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-DB = Path(__file__).resolve().parent.parent / 'codemedic.db'
+DB = DATABASE_PATH
 COOKIE = 'codemedic_session'
 SESSION_SECONDS = 7 * 24 * 60 * 60
 ITERATIONS = 600_000
 router = APIRouter(tags=['Accounts'])
 
 
-@contextmanager
 def connect():
-    con = sqlite3.connect(DB, timeout=10)
-    con.row_factory = sqlite3.Row
-    try:
-        with con:
-            yield con
-    finally:
-        con.close()
+    return database_connection(DB)
 
 
 def init_auth_db():
@@ -87,7 +81,7 @@ def issue_session(request, response, user_id):
         con.execute('DELETE FROM auth_sessions WHERE token_hash=?', (token_hash(request.cookies.get(COOKIE, '')),))
         con.execute('INSERT INTO auth_sessions VALUES (?,?,?)', (token_hash(token), user_id, now + SESSION_SECONDS))
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
-                        secure=request.url.scheme == 'https', samesite='strict', path='/')
+                        secure=request.url.scheme == 'https' or os.getenv('RENDER') == 'true', samesite='strict', path='/')
     response.headers['Cache-Control'] = 'no-store'
 
 

@@ -13,7 +13,7 @@
 <link href="/static/dashboard.css?v=7" rel="stylesheet"/></head>
 <body>
 <div class="vexora-app">
-<!-- ── VEXORA-STYLE TOP NAVIGATION BAR ── -->
+<!-- ── TOP NAVIGATION BAR ── -->
 <header class="vexora-topbar"><div class="brand-group"><div class="brand-symbol"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg></div><strong class="brand-word">CodeMedic AI</strong><span class="brand-divider"></span><span class="brand-subtitle">AI-Powered Debugging &amp; Code Repair Agent</span></div><div class="header-actions"><div class="header-search"><input aria-label="Search conversations" id="searchConversations" placeholder="Search conversations..."/><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></div><button class="icon-button" id="topbarNewChat" title="Start new chat" aria-label="Start new chat">＋</button><div class="account-controls"><span class="avatar" id="accountAvatar" aria-hidden="true">·</span><span id="accountName" class="account-name"></span><button id="logoutButton" type="button" title="Log out of your account">Log out</button></div></div></header>
 <!-- ── APP WORKSPACE BODY ── -->
 <div class="vexora-body">
@@ -79,7 +79,7 @@
 </div>
 </div>
 </div>
-<!-- Vexora Floating Composer -->
+<!-- Chat composer -->
 <div class="composer-container">
 <div class="composer-floating-box"><button class="attach-button" id="attachCode" title="Attach a code file" aria-label="Attach a code file"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"/></svg></button><input type="file" id="codeFile" hidden accept=".py,.js,.ts,.tsx,.jsx,.java,.c,.cpp,.html,.css,.sql,.json,.txt,.md"/>
 <textarea aria-label="Your message" id="message" placeholder="Ask a coding question or paste your code..." rows="1"></textarea>
@@ -99,7 +99,7 @@
 <!-- Header Banner -->
 <div class="dashboard-banner-card">
 <div class="banner-info">
-<div class="metallic-chic-tag">FOUNDATIONS · TELEMETRY SUITE</div>
+<div class="metallic-chic-tag">CODE QUALITY</div>
 <h2 class="banner-title">Code Quality &amp; Complexity Analyzer</h2>
 <p class="banner-desc">Comprehensive static evaluation measuring cyclomatic complexity, maintainability, PEP 8 standards, and security flaws without executing code.</p>
 </div>
@@ -107,7 +107,7 @@
 <div class="control-group">
 <span class="control-label">LANGUAGE</span>
 <select class="vexora-select" id="qualityLangSelect">
-<option selected="" value="python">Python 3.12 (AST + Radon + Flake8)</option>
+<option selected="" value="python">Python (syntax, complexity, style)</option>
 <option disabled="" value="java">Java (Upcoming)</option>
 <option disabled="" value="javascript">JavaScript (Upcoming)</option>
 <option disabled="" value="cpp">C / C++ (Upcoming)</option>
@@ -329,7 +329,7 @@ def process_data(items, cache={}):
 <div class="tab-pane syntax-pane" id="syntaxTab">
 <div class="dashboard-banner-card">
 <div class="banner-info">
-<div class="metallic-chic-tag">STATIC AST PARSER</div>
+<div class="metallic-chic-tag">SYNTAX CHECKER</div>
 <h2 class="banner-title">Python Syntax Checker</h2>
 <p class="banner-desc">Inspect Python source code for grammar, syntax, and indentation errors before execution. Code is parsed with Python's Abstract Syntax Tree (AST) and is never executed.</p>
 </div>
