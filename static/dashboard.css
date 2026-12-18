@@ -100,3 +100,12 @@ body{background:#191d29!important}.vexora-app{width:100%;height:100dvh;min-heigh
 #qualityResultsArea{scroll-margin-top:140px}.quality-report-heading{scroll-margin-top:140px}
 #qualityTab .code-input-card{min-height:0;overflow:hidden}#qualityCodeInput{display:block;min-height:260px;height:300px;max-height:70vh;resize:vertical}
 @media(max-width:650px){.quality-action-toolbar{padding:12px;gap:8px}.quality-action-toolbar .btn-primary-metallic{width:100%;font-size:13px}.quality-action-buttons{gap:7px}.quality-report-button{flex:1;padding:8px;font-size:11px}.quality-action-toolbar .analysis-status-readout{font-size:11px}#qualityResultsArea{scroll-margin-top:180px}}
+#githubFix{display:block;padding:16px 20px;color:#dce4ff;background:#23293d;border:1px solid #414b67;border-radius:14px;font-size:14px;line-height:1.55}
+#githubFix summary{cursor:pointer;font-weight:650}
+#githubFix fieldset{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+#githubFix :is(small,label:has(textarea),#ghReview){grid-column:1/-1}
+#githubFix :is(input,textarea,pre){display:block;box-sizing:border-box;width:100%;background:#151a29;color:#edf1ff;border:1px solid #505a77;border-radius:8px;padding:10px;margin-top:5px}
+#githubFix pre{overflow:auto;max-height:340px}
+#githubFix :is(p,small,a){color:#c2ceff;overflow-wrap:anywhere}
+#githubFix p:empty{display:none}
+#githubFix button{width:fit-content;cursor:pointer}

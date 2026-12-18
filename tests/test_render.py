@@ -68,7 +68,7 @@ def test_render_blueprint_and_original_assets():
     settings = {value['key']: value for value in service['envVars']}
     path = settings['DATABASE_PATH']['value']
     assert path.startswith(service['disk']['mountPath'] + '/')
-    assert settings['GROQ_API_KEY'] == {'key': 'GROQ_API_KEY', 'sync': False}
+    assert 'GROQ_API_KEY' not in settings
     assert not (ROOT / 'streamlit_app.py').exists()
     with TestClient(app) as client:
         for path in ('/login', '/styles.css', '/app.js', '/static/dashboard.css', '/static/login.css', '/static/login.js', '/static/dashboard-art.svg'):

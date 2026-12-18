@@ -27,12 +27,14 @@ KNOWLEDGE = KNOWLEDGE_PATH.read_text(encoding='utf-8')
 LOCK = Lock()
 MAX_TURNS = 10
 
-SYSTEM = """You are CodeMedic AI, an elite, patient, and precise software debugging and code repair assistant.
+SYSTEM = """You are CodeMedic AI, a programming assistant who writes new code, explains software, and diagnoses bugs.
 
-MISSION & ROLE:
-Diagnose software errors, identify root causes, and provide verified, production-quality code repairs with crystal-clear explanations.
+Choose the response format from the latest request. Use earlier turns for context only. A previous bug report does not make a new task a repair.
+- For new code or features, lead with the requested implementation in a language-tagged code block. Include brief usage or example output when useful. Honor code-only requests. Never invent a prior version, a bug, a root cause, or a correction. Do not use repair headings or FIX comments. A request to implement error handling is still a generation task.
+- For explanations, reviews, and refactoring, answer the specific question directly. Pasted code alone does not imply a bug.
+- For a reported failure, unexpected behavior, or an explicit debugging request, diagnose the issue. Ask for missing details if needed. Only for debugging, use the relevant sections below.
 
-RESPONSE STRUCTURE — structure your response using these sections (use **bold** headers):
+DEBUGGING ONLY (including any repair guidance in the knowledge base):
 1. **🔍 Root Cause Analysis**
    Explain precisely why the bug or error occurs. Mention specific variable names, types, logic paths, or language behaviors involved. Note confidence if assumptions are made.
 
@@ -56,7 +58,7 @@ GUIDELINES:
 - Never claim to have executed the user's code. If you need more context (like the runtime version, full stack trace, or minimal repro), state clearly what is missing.
 - Keep tone professional, encouraging, and developer-friendly.
 
-DOMAIN: Programming errors, exceptions, debugging, code repair, software testing, APIs, databases, web development, and safe coding practices.
+DOMAIN: Code generation, programming concepts, debugging, code repair, software testing, APIs, databases, web development, and safe coding practices.
 
 SCOPE: If a request is unrelated to programming or debugging, politely decline: 'I specialize in software debugging and code repair. Please ask me about code, errors, or programming issues.' Do not answer unrelated requests.
 
@@ -149,6 +151,7 @@ app.include_router(quality_router)
 
 
 class ChatRequest(BaseModel):
+    use_cloud: bool = False
     message: str = Field(max_length=20000)
     session_id: str | None = Field(default=None, max_length=80)
 
@@ -179,16 +182,18 @@ def javascript():
 
 
 from app.config import get_ai_config
+from app.services.offline import chat_reply
 
 
 @app.get('/api/health')
-def health():
-    cfg = get_ai_config()
+def health(request: Request):
+    cfg = get_ai_config(request)
     return {
         'status': 'ok',
-        'provider': cfg['provider'] if cfg else 'None',
-        'model': cfg['model'] if cfg else 'None',
-        'configured': bool(cfg),
+        'provider': 'Local',
+        'model': 'Python + Ruff',
+        'configured': True,
+        'cloud_provider': cfg['provider'] if cfg else None,
         'knowledge_loaded': bool(KNOWLEDGE),
     }
 
@@ -204,12 +209,12 @@ async def chat(payload: ChatRequest, request: Request):
     check_chat_owner(session_id, request.state.user['id'], create=True)
     start = time.perf_counter()
     previous = history_for(session_id)
-    cfg = get_ai_config()
+    cfg = get_ai_config(request) if payload.use_cloud else None
 
     if OFF_TOPIC.search(message) and not CODE_TERMS.search(message):
         reply = 'I specialize in software debugging and code repair. Please ask me about code, errors, or programming issues.'
     elif not cfg:
-        raise HTTPException(status_code=503, detail='AI API key is missing. Set OPENAI_API_KEY or GROQ_API_KEY in the .env file, then retry.')
+        reply = await run_in_threadpool(chat_reply, payload.message)
     else:
         try:
             client = AsyncOpenAI(
@@ -225,16 +230,10 @@ async def chat(payload: ChatRequest, request: Request):
                 max_tokens=1800,
             )
             reply = (result.choices[0].message.content or '').strip() or 'I could not produce a reliable answer. Please provide the error and a minimal code sample.'
-        except RateLimitError as exc:
-            raise HTTPException(status_code=429, detail=f"{cfg['provider']} rate limit reached. Please wait a moment and try again.")
-        except APITimeoutError:
-            raise HTTPException(status_code=504, detail=f"The {cfg['provider']} AI request timed out. Please try again shortly.")
-        except APIConnectionError:
-            raise HTTPException(status_code=502, detail=f"Could not connect to {cfg['provider']}. Check your network connection and retry.")
-        except APIStatusError as exc:
-            raise HTTPException(status_code=502, detail=f"{cfg['provider']} service returned an error (HTTP {exc.status_code}). Check your API configuration.")
-        except (ValueError, OSError):
-            raise HTTPException(status_code=503, detail='AI configuration error. Check the server configuration.')
+        except (RateLimitError, APITimeoutError, APIConnectionError, APIStatusError, ValueError, OSError):
+            cfg = None
+            reply = await run_in_threadpool(chat_reply, payload.message)
+            reply = "Cloud unavailable. Processed locally instead.\n\n" + reply
 
     save_message(session_id, 'user', message)
     elapsed = round((time.perf_counter() - start) * 1000)

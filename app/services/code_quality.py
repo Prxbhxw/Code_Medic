@@ -349,7 +349,7 @@ def find_style_violations(code: str) -> List[Dict[str, Any]]:
         checker.check_all()
     except Exception:
         pass
-    return issues[:15]
+    return issues
 
 
 def find_code_duplication(lines: List[str]) -> List[Dict[str, Any]]:
@@ -377,7 +377,7 @@ def find_code_duplication(lines: List[str]) -> List[Dict[str, Any]]:
                     })
             else:
                 seen_chunks[chunk_repr] = i + 1
-    return issues[:3]
+    return issues
 
 
 # ── Complexity Estimator ────────────────────────────────────────
@@ -531,7 +531,7 @@ def calculate_quality_score(
 
 # ── Main Analysis Orchestrator ─────────────────────────────────
 
-def analyze_code_quality(source_code: str, language: str = "python") -> Dict[str, Any]:
+def analyze_code_quality(source_code: str, language: str = "python", extra_issues=None) -> Dict[str, Any]:
     """
     Executes comprehensive static analysis on source code without runtime execution.
     """
@@ -595,7 +595,7 @@ def analyze_code_quality(source_code: str, language: str = "python") -> Dict[str
     dup_issues = find_code_duplication(raw_lines)
 
     # Combine & deduplicate issues
-    all_issues = visitor.issues + unused_issues + dup_issues + style_issues
+    all_issues = visitor.issues + (extra_issues or []) + unused_issues + dup_issues + style_issues
     # Sort by severity (Critical -> High -> Medium -> Low) then lineno
     severity_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
     all_issues.sort(key=lambda x: (severity_order.get(x["severity"], 4), x.get("line", 0)))

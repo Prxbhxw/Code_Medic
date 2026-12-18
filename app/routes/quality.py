@@ -8,6 +8,8 @@ Provides endpoints for:
 """
 
 import json
+from starlette.concurrency import run_in_threadpool
+from app.services.offline import review
 import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Request
@@ -15,7 +17,7 @@ from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 
 from app.services.code_quality import (
-    analyze_code_quality,
+
     save_report,
     get_previous_reports,
     get_report_by_id,
@@ -29,6 +31,7 @@ from app.config import get_ai_config
 
 
 class AnalyzeRequest(BaseModel):
+    use_cloud: bool = False
     code: str = Field(..., max_length=100000, description="Source code to analyze")
     language: str = Field(default="python", max_length=50, description="Programming language")
     user_id: Optional[str] = Field(default=None, max_length=80)
@@ -40,12 +43,11 @@ class ImproveRequest(BaseModel):
     issues: Optional[List[Dict[str, Any]]] = Field(default=None)
 
 
-async def generate_ai_recommendations(analysis: Dict[str, Any], source_code: str) -> List[str]:
+async def generate_ai_recommendations(analysis: Dict[str, Any], source_code: str, cfg=None) -> List[str]:
     """
     Generates tailored, concise recommendations grounded strictly in
     the static analyzer's actual findings.
     """
-    cfg = get_ai_config()
     if not cfg:
         # Fallback offline recommendations if AI key is absent
         recommendations = []
@@ -120,8 +122,8 @@ async def analyze_code(payload: AnalyzeRequest, request: Request):
     """
     Main endpoint to analyze code quality, complexity, issues, and AI recommendations.
     """
-    code = payload.code.strip()
-    if not code:
+    code = payload.code
+    if not code.strip():
         raise HTTPException(status_code=400, detail="Please provide source code to analyze.")
 
     lang = payload.language.lower().strip()
@@ -133,14 +135,15 @@ async def analyze_code(payload: AnalyzeRequest, request: Request):
 
     try:
         # Run deterministic static analysis
-        result = analyze_code_quality(code, language=lang)
-    except ValueError as err:
+        result = await run_in_threadpool(review, code)
+    except (ValueError, RecursionError) as err:
         raise HTTPException(status_code=422, detail=str(err))
     except Exception as err:
         raise HTTPException(status_code=500, detail=f"Analysis engine error: {str(err)}")
 
     # Generate AI recommendations
-    ai_recs = await generate_ai_recommendations(result, code)
+    cfg = get_ai_config(request) if payload.use_cloud else None
+    ai_recs = await generate_ai_recommendations(result, code, cfg)
     result["ai_recommendations"] = ai_recs
 
     # Save the account-owned report in the shared database
@@ -169,89 +172,16 @@ async def improve_code(payload: ImproveRequest):
     Produces an improved, refactored version of the code that fixes detected issues,
     preserves functionality, improves readability and maintainability.
     """
-    code = payload.code.strip()
-    if not code:
+    code = payload.code
+    if not code.strip():
         raise HTTPException(status_code=400, detail="Please provide code to improve.")
 
-    cfg = get_ai_config()
-    if not cfg:
-        raise HTTPException(
-            status_code=503,
-            detail="AI service is not configured. Please ensure GROQ_API_KEY is configured in your .env file."
-        )
-
-    issues_context = ""
-    if payload.issues:
-        issues_context = "CRITICAL / HIGH ISSUES TO RESOLVE:\n" + "\n".join([
-            f"- Line {i.get('line')}: {i.get('title')} ({i.get('suggested_improvement')})"
-            for i in payload.issues[:6]
-        ])
-
-    system_prompt = """You are a Principal Software Engineer and refactoring specialist.
-Your goal is to improve the provided code:
-1. PRESERVE 100% of the original functional behavior, inputs, and outputs.
-2. Fix all coding standard, naming, style, security, and complexity issues.
-3. Improve variable and function naming, add docstrings, and handle edge cases safely.
-4. Reduce unnecessary nesting by using guard clauses.
-5. Provide clean, production-grade Python code.
-
-RESPONSE FORMAT:
-Return your response using this exact JSON format:
-{
-  "improved_code": "def example():\\n    ...",
-  "explanation": "Brief 2-3 sentence overview of why these changes improve the code.",
-  "improvements_made": [
-    "Fixed naming conventions from camelCase to snake_case",
-    "Eliminated mutable default argument",
-    "Added docstrings and type hints",
-    "Replaced bare except with specific ValueError exception"
-  ]
-}
-Do not include any text before or after the JSON.
-"""
-
-    user_prompt = f"""Original Code:
-```python
-{code}
-```
-
-{issues_context}
-
-Provide the refactored, improved version now."""
-
+    if payload.language.strip().lower() != "python":
+        raise HTTPException(400, "Only Python is supported.")
     try:
-        client = AsyncOpenAI(
-            api_key=cfg["api_key"],
-            base_url=cfg["base_url"],
-            timeout=float(cfg.get("timeout", 35)),
-            max_retries=0
-        )
-        response = await client.chat.completions.create(
-            model=cfg["model"],
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.15,
-            max_tokens=2200,
-        )
-
-        content = (response.choices[0].message.content or "").strip()
-        if content.startswith("```"):
-            content = content.strip("`").replace("json", "", 1).strip()
-
-        data = json.loads(content)
-        return {
-            "original_code": code,
-            "improved_code": data.get("improved_code", code),
-            "explanation": data.get("explanation", "Code refactored for improved readability and maintainability."),
-            "improvements_made": data.get("improvements_made", ["Refactored for maintainability and readability."])
-        }
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Failed to generate improved code via AI: {str(exc)}"
-        )
+        return (await run_in_threadpool(review, code))["repair"]
+    except (ValueError, RecursionError) as err:
+        raise HTTPException(422, str(err)) from err
 
 
 @router.get("/reports")

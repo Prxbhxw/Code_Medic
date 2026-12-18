@@ -3,6 +3,8 @@
 .venv-win/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+.pytest_tmp_local/
 *.pyc
 *.db
 *.sqlite3

@@ -9,13 +9,20 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def get_ai_config():
+def get_ai_config(request):
     """
     Dynamically loads and returns active AI provider configuration (Groq or OpenAI).
     Hot-reloads .env on every invocation to support runtime key changes.
     """
     if os.getenv("TESTING") != "true":
         load_dotenv(ROOT / ".env", override=False)
+
+    # A loopback-only desktop server can offer optional cloud access.
+    # Public deployments require explicit server opt-in.
+    host = (request.scope.get("server") or ("", 0))[0]
+    default = "1" if host in ("127.0.0.1", "::1") and not os.getenv("RENDER") else "0"
+    if os.getenv("CODEMEDIC_CLOUD", default) != "1":
+        return None
 
     groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
     openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()

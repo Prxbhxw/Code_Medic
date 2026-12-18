@@ -48,8 +48,8 @@ def test_missing_key(monkeypatch):
     with TestClient(app) as client:
         assert client.post('/api/auth/register', json={'username': 'testuser', 'password': 'Test-only-password-482!'}).status_code == 201
         response = client.post('/api/chat', json={'message':'Explain Python TypeError'})
-        assert response.status_code == 503
-        assert 'API key' in response.json()['detail']
+        assert response.status_code == 200
+        assert 'TypeError' in response.json()['reply']
 
 
 # ── Code Quality Analyzer Tests ───────────────────────────
