@@ -2,20 +2,11 @@
 
 The original custom dashboard: AI debugging, Python syntax checks, quality reports, login, private history, and draggable side panels. One FastAPI service serves both the interface and the API.
 
-## Streamlit
-
-Use repository `Prxbhxw/Code_Medic`, branch `main`, entry point `streamlit_app.py` and Python 3.12. The Streamlit app runs independently of Uvicorn. For local use run these commands from the repository root.
-
-```bash
-python -m pip install -r requirements.txt
-python -m streamlit run streamlit_app.py
-```
-
-Chat, syntax checks and quality reports work without API credentials. Enable optional cloud chat by setting `CODEMEDIC_CLOUD="1"` and a provider key in Streamlit secrets, then enabling the sidebar switch. Quality analysis and repairs run on the app server. For a hosted deployment the app server receives your submitted code even with external AI disabled.
-
-Streamlit uses SQLite by default. For durable hosted accounts and history set `DATABASE_URL` to a PostgreSQL connection URL in Streamlit secrets. Local files on a hosted instance may be lost on redeployment. Never commit secrets or database files.
-
 ## Deploy on Render
+
+For an existing Render web service, use the FastAPI build and start commands below. The service runs the Python debugger and quality reports without provider keys. Local mode processes code on the Render server. Keep the existing database path and disk when redeploying.
+
+### New Blueprint
 
 1. In [Render](https://dashboard.render.com/), choose **New > Blueprint**.
 2. Connect `Prxbhxw/Code_Medic`, select `main`, and use the root `render.yaml`.

@@ -61,6 +61,7 @@ def test_render_blueprint_and_original_assets():
     blueprint = yaml.safe_load((ROOT / 'render.yaml').read_text(encoding='utf-8-sig'))
     service = blueprint['services'][0]
     assert service['runtime'] == 'python'
+    assert service['branch'] == 'main'
     assert service['type'] == 'web'
     assert 'uvicorn app.main:app' in service['startCommand']
     assert '$PORT' in service['startCommand']
@@ -69,7 +70,9 @@ def test_render_blueprint_and_original_assets():
     path = settings['DATABASE_PATH']['value']
     assert path.startswith(service['disk']['mountPath'] + '/')
     assert 'GROQ_API_KEY' not in settings
-    assert (ROOT / 'streamlit_app.py').is_file()
+    assert service['buildCommand'] == 'pip install -r requirements.txt'
+    assert 'streamlit' not in (ROOT / 'requirements.txt').read_text().lower()
+    assert not (ROOT / 'streamlit_app.py').exists()
     with TestClient(app) as client:
         for path in ('/login', '/styles.css', '/app.js', '/static/dashboard.css', '/static/evidence.js', '/static/login.css', '/static/login.js', '/static/dashboard-art.svg'):
             assert client.get(path).status_code == 200
