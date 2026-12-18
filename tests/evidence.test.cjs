@@ -4,13 +4,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 test('evidence viewer escapes input, shows nested branches and exposes saved JSON', () => {
-  const script = fs.readFileSync('static/app.js', 'utf8');
-  const escape = script.slice(script.indexOf('function escapeHtml'), script.indexOf('function renderMarkdown'));
+  const script = fs.readFileSync('static/evidence.js', 'utf8');
   const json = {}, button = {};
   const stored = {open:true, querySelector: () => json};
   const panel = {querySelector: selector => selector === 'details button' ? button : stored};
   const context = {document:{getElementById: () => panel}};
-  vm.runInNewContext(escape + script.slice(script.indexOf('function renderEvidence')), context);
+  vm.runInNewContext(script, context);
   let graph;
   context.mountReasonMap = (map, repair) => { graph = context.layoutReasonTree(repair.forward, 0, 2); };
   const root = {label:'root', children:[{label:'<example>', children:[]}]};
@@ -30,7 +29,7 @@ test('evidence viewer escapes input, shows nested branches and exposes saved JSO
 });
 
 test('tree layout shares parents, centers branches and pages every leaf', () => {
-  const source = fs.readFileSync('static/app.js', 'utf8');
+  const source = fs.readFileSync('static/evidence.js', 'utf8');
   const context = {};
   vm.runInNewContext(source.slice(source.indexOf('function layoutReasonTree')), context);
   const leaf = label => ({label, children:[]});
