@@ -66,3 +66,11 @@
 #repairEvidence .map-dialog .map-info {padding:9px 16px}
 #repairEvidence .map-pages [data-expand] {margin-left:4px;color:var(--accent)}
 @media(max-height:710px){#repairEvidence .map-dialog .map-bar{padding:6px 10px}}
+.workspace-controls #cloudMode::before {
+  content:""; display:inline-block; width:26px; height:15px; flex:none;
+  border-radius:12px; background:radial-gradient(circle at 7.5px center,#f5f7ff 5px,transparent 5.5px),#386259
+}
+.workspace-controls #cloudMode[aria-checked=true]::before {
+  background:radial-gradient(circle at 18.5px center,#fff 5px,transparent 5.5px),#8660d9
+}
+.workspace-controls #cloudMode:focus-visible {outline:2px solid #d9c8ff;outline-offset:3px}

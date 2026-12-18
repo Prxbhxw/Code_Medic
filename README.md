@@ -70,6 +70,8 @@ The forward tree follows observations to findings and suggested actions. The bac
 
 Set production secrets in **Render > Environment**, never in source files.
 
+To enable the optional Groq switch on an existing Render service, set `GROQ_API_KEY` and `CODEMEDIC_CLOUD=1`, then save and deploy. Every signed-in account can use the shared quota. The toolbar switch affects new requests in the current tab. Turning it off stops future provider calls. Already submitted requests may finish.
+
 | Variable | Purpose |
 | --- | --- |
 | `GROQ_API_KEY` | Groq API credential |

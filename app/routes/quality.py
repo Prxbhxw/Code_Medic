@@ -43,7 +43,7 @@ class ImproveRequest(BaseModel):
     issues: Optional[List[Dict[str, Any]]] = Field(default=None)
 
 
-async def generate_ai_recommendations(analysis: Dict[str, Any], source_code: str, cfg=None) -> List[str]:
+async def generate_ai_recommendations(analysis: Dict[str, Any], source_code: str, cfg=None) -> tuple[list[str], str]:
     """
     Generates tailored, concise recommendations grounded strictly in
     the static analyzer's actual findings.
@@ -55,7 +55,7 @@ async def generate_ai_recommendations(analysis: Dict[str, Any], source_code: str
             recommendations.append(f"Line {issue.get('line')}: {issue.get('title')} — {issue.get('suggested_improvement')}")
         if not recommendations:
             recommendations.append("Code demonstrates good structure and adheres to standard conventions.")
-        return recommendations
+        return recommendations, 'Local'
 
     issues_summary = "\n".join([
         f"- [{i.get('severity')}] Line {i.get('line')}: {i.get('title')} ({i.get('explanation')})"
@@ -103,10 +103,10 @@ RULES:
         if content.startswith("```"):
             content = content.strip("`").replace("json", "", 1).strip()
         data = json.loads(content)
-        if isinstance(data, list) and all(isinstance(item, str) for item in data):
-            return data[:5]
+        if isinstance(data, list) and data and all(isinstance(item, str) for item in data):
+            return data[:5], cfg['provider']
     except Exception as exc:
-        logger.warning(f"AI recommendation generation fallback: {exc}")
+        logger.warning("Using local recommendations after %s", type(exc).__name__)
 
     # Fallback to rule-based recommendations
     fallback = []
@@ -114,7 +114,7 @@ RULES:
         fallback.append(f"Line {issue.get('line')}: {issue.get('title')} — {issue.get('suggested_improvement')}")
     if not fallback:
         fallback.append("Code demonstrates clean structure with no critical style violations.")
-    return fallback
+    return fallback, 'Local'
 
 
 @router.post("/analyze")
@@ -143,7 +143,8 @@ async def analyze_code(payload: AnalyzeRequest, request: Request):
 
     # Generate AI recommendations
     cfg = get_ai_config(request) if payload.use_cloud else None
-    ai_recs = await generate_ai_recommendations(result, code, cfg)
+    ai_recs, provider = await generate_ai_recommendations(result, code, cfg)
+    result['recommendation_provider'] = provider
     result["ai_recommendations"] = ai_recs
 
     # Save the account-owned report in the shared database

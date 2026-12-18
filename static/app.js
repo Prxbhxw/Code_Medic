@@ -385,13 +385,14 @@ async function sendMessage(text) {
   messageInput.value = '';
   messageInput.style.height = '';
 
+  const requestedCloud = useCloud;
   const loader = addMessageBubble('assistant', '◌ Analyzing code and diagnosing issue…', null, null, null, false);
 
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, session_id: sessionId, use_cloud: useCloud })
+      body: JSON.stringify({ message: text, session_id: sessionId, use_cloud: requestedCloud })
     });
 
     const data = await response.json();
@@ -401,8 +402,10 @@ async function sendMessage(text) {
       throw new Error(data.detail || `Server error (${response.status})`);
     }
 
-    if (data.provider === 'offline') setCloud(false);
+    if (requestedCloud && data.provider === 'offline') setCloud(false);
     const answer = addMessageBubble('assistant', renderMarkdown(data.reply), data.message_id, data.response_time_ms, null, true);
+    const author = answer.querySelector('.meta .author');
+    if (author) author.textContent += ' · ' + (data.provider === 'offline' ? 'Local' : data.provider);
     if (data.provider === 'offline' && data.reply.includes('Python ·')) {
       const open = document.createElement('button');
       open.className = 'pill-sample';
@@ -546,6 +549,7 @@ if (runQualityBtn) {
       return;
     }
 
+    const requestedCloud = useCloud;
     runQualityBtn.disabled = true;
     runQualityBtn.textContent = 'Generating report…';
     statusMsg.innerHTML = '<span class="spin">◌</span> Running static analysis, calculating complexity & checking local fixes…';
@@ -555,7 +559,7 @@ if (runQualityBtn) {
       const res = await fetch('/api/code-quality/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, language: lang, use_cloud: useCloud })
+        body: JSON.stringify({ code, language: lang, use_cloud: requestedCloud })
       });
 
       const data = await res.json();
@@ -563,6 +567,8 @@ if (runQualityBtn) {
         throw new Error(data.detail || 'Analysis request failed');
       }
 
+      const cloudFailed = requestedCloud && data.recommendation_provider === 'Local';
+      if (cloudFailed) setCloud(false);
       currentQualityAnalysis = data;
       currentQualityIssues = data.detected_issues || [];
 
@@ -575,6 +581,7 @@ if (runQualityBtn) {
       statusMsg.textContent = `✓ Report ready: ${data.quality_score}/100 · ${data.quality_grade} · ${data.total_issues} issue(s)${data.report_id ? ' · Saved as #' + data.report_id : ' · Not saved; download a copy'}`;
       statusMsg.style.color = 'var(--success)';
 
+      statusMsg.textContent += cloudFailed ? ' · Cloud unavailable, switched to local' : ' · ' + data.recommendation_provider + ' recommendations';
       // Refresh past reports list
       loadQualityReportsList();
       updateDashboardCounts();
@@ -1042,12 +1049,14 @@ function setCloud(enabled) {
   useCloud = enabled;
   cloudMode.setAttribute('aria-checked', String(enabled));
   cloudMode.textContent = enabled ? cloudProvider + ' · API on' : 'Local · API off';
-  cloudMode.title = enabled ? 'Switch to local Python analysis' : 'Local Python analysis. No API key used.';
+  cloudMode.title = enabled ? 'Turn off API responses for future requests' : 'Turn on optional cloud responses';
+  cloudMode.setAttribute('aria-label', enabled ? 'Turn off ' + cloudProvider + ' API responses' : 'Turn on cloud API responses');
 }
 
 cloudMode.onclick = async () => {
   if (useCloud) return setCloud(false);
-  await checkHealthBadge();
+  cloudMode.disabled = true;
+  try { await checkHealthBadge(); } finally { cloudMode.disabled = false; }
   if (!cloudProvider) {
     alert('Local mode is active. No cloud provider is available. You can debug Python and generate reports without a key.');
     return;
@@ -1080,7 +1089,7 @@ async function checkHealthBadge() {
     window.location.replace('/login');
     return;
   }
-  await checkHealthBadge();
+  setCloud(false);
   await loadSessionsList();
   await renderActiveSessionHistory();
   await updateDashboardCounts();

@@ -97,3 +97,10 @@ def test_api_switch_defaults_off_and_recovers_from_401(monkeypatch):
         assert chat["provider"] == "offline"
         assert "Processed locally" in chat["reply"]
         assert len(calls) == 1
+        fallback = client.post(
+            "/api/code-quality/analyze", json={"code": "print(1)", "use_cloud": True}
+        ).json()
+        assert fallback["recommendation_provider"] == "Local"
+        assert len(calls) == 2
+        assert "unused-test-value" not in str(fallback)
+        assert "unused-test-value" not in client.get("/api/health").text
